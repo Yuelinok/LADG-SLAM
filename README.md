@@ -1,130 +1,248 @@
-# LADG-SLAM
+<h1 align="center">LADG-SLAM</h1>
 
-This research implementation estimates camera motion from synchronized KITTI RGB, Velodyne and OXTS measurements. It builds a static Gaussian map and tracks moving objects in their own coordinate frames. It does not use reference poses for tracking.
+<p align="center">
+  <strong>LiDAR-Assisted Gaussian SLAM With Observation-Adaptive Depth Refinement<br>
+  and Dynamic Mapping for Large-Scale Outdoor Scenes</strong>
+</p>
 
-**v1.1 is a local paper-release candidate.** Redistribution of the combined source is not yet cleared. See [third-party terms](THIRD_PARTY.md) and the [inherited license](LICENSE.md). This tree excludes KITTI data, labels, model weights, binary extensions and external project checkouts.
+<p align="center">
+  Yuelin Yuan · Zongnan Li · Xiaohui Liu<sup>*</sup> · Menghao Qian · Guirong Xu · Chenzhong Liao
+</p>
 
-## Run the paper configuration
+<p align="center">
+  National Key Laboratory for Positioning, Navigation and Timing Technology<br>
+  College of Electronic Science and Engineering, National University of Defense Technology<br>
+  Changsha 410073, China
+</p>
 
-Run from the project root. [Install dependencies](#install), [prepare data](#prepare-kitti) and set the paths in [config.yaml](config.yaml) first.
+<p align="center">
+  <a href="#3-installation">Installation</a> ·
+  <a href="#4-dataset-preparation">Dataset</a> ·
+  <a href="#52-quick-start">Quick start</a> ·
+  <a href="#6-evaluation">Evaluation</a> ·
+  <a href="#7-citation">Citation</a> ·
+  <a href="#10-contact">Contact</a>
+</p>
 
-```bash
-# Quick input check: no GPU training. Inspect the printed batch/summary.json.
-python scripts/run_kitti_sequences.py --sequences 04 08 --dynamic --dry-run
+<p align="center">
+  <a href="docs/framework.png"><img src="docs/framework.png" width="100%" alt="LADG-SLAM combines monocular images, LiDAR scans, motion segmentation and inertial measurements for pose estimation, depth refinement, ray-space regularization and static and dynamic Gaussian mapping."></a>
+  <br>
+  <em>Figure 1. Overall framework of LADG-SLAM.</em>
+</p>
 
-# Shortest full drive first
-python scripts/run_kitti_sequences.py --sequences 04 --dynamic
+## 1. Introduction
 
-# Original paper commands: large-map group, then standard group.
-python scripts/run_kitti_sequences.py --config configs/mono/kitti/drive_0113_dynamic_fast_kitti08.yaml --sequences 00 02 08 --correction_method adaptive_surface_12 --dynamic
-python scripts/run_kitti_sequences.py --config configs/mono/kitti/drive_0113_dynamic_fast_kitti.yaml --sequences 01 04 05 06 07 09 10 --correction_method adaptive_surface_12 --dynamic
-```
+LADG-SLAM estimates camera motion and reconstructs outdoor scenes from synchronized monocular images, LiDAR scans and inertial measurements. It maintains a static map of the environment and a separate Gaussian model for each tracked moving object. At each frame, the renderer places the moving objects in the world and renders them together with the background.
 
-Both historical YAML paths are command-line aliases for the single root configuration; **do not copy the original YAML hierarchy**. Omitting `--config` and `--correction_method` gives the same recipe. The batch summary records the requested path and the reference template resolved for each sequence. The default run is 04 with object mapping enabled. Use `--static` for a background-only map; foreground filtering and the sky model are separate from object reconstruction.
+- **[Observation-adaptive depth refinement](main/depth/adaptive_surface_depth.py).** Sparse LiDAR measurements calibrate the scale and offset of monocular depth. A surface graph then propagates local corrections into regions beyond the LiDAR field of view.
+- **[Sparse ray-space regularization](main/mapping/lidar_constraints.py).** Projected LiDAR returns constrain both the observed surface and the free space in front of it along camera rays. This discourages floating Gaussians and spurious foreground surfaces.
+- **[Object-centric dynamic mapping](main/dynamic/dynamic_object_backend.py).** Each object has a local Gaussian map. A rigid pose describes its overall motion, while a residual network predicts local displacements.
 
-| Raw drives by Odometry ID | Automatic settings |
-| --- | --- |
-| 00, 02, 08 | 150 m clipping variant (`large_map_far150`), size-dependent dynamic mapping budget, bounded large-map caches, and early backend release before final rendering when eligible. |
-| 01, 04, 05, 06, 07, 09, 10 | Standard rasterizer and mapping budget. Only 01 delays top-gap pruning by 75 successful monocular seed keyframes. |
+## 2. 📮 Updates
 
-The name **adaptive_surface_12** is historical. The default `upper_tile` policy selects the inverse-depth correction rank from held-out upper LiDAR observations. Twelve is the fallback, not a fixed rank for every frame.
+- **2026.12.22** — The KITTI runner now supports static and dynamic mapping from [one configuration](config.yaml). We verified the full dynamic pipeline on [sequences 04 and 08](REPRODUCIBILITY.md#scope-of-evidence).
 
-## Install
+## 3. Installation
 
-Reference platform: Linux x86-64, NVIDIA RTX 4090 D (24 GiB), Python 3.8.20, PyTorch 2.4.1 + CUDA 12.1, torchvision 0.19.1 and a CUDA 12.4 toolkit. Use an NVIDIA driver compatible with the toolkit, a supported C++17 compiler, Git, Bash and the Linux OpenGL libraries needed by Open3D. CUDA training is required. The toolkit must provide `nvcc`; Python CUDA wheels alone do not provide the full build toolchain.
+### 3.1 Prerequisites
+
+We tested on Linux x86-64 with an NVIDIA RTX 4090 D (24 GiB), Python 3.8.20, PyTorch 2.4.1 (CUDA 12.1), torchvision 0.19.1 and the CUDA 12.4 toolkit.
+
+Install Git, Bash, Conda, a compatible NVIDIA driver, a C++17 compiler and the OpenGL libraries required by Open3D. Building the extensions requires `nvcc` from the CUDA toolkit in addition to the PyTorch wheels.
+
+### 3.2 Environment Setup
+
+Run the following commands from the root of the [LADG-SLAM repository](https://github.com/Yuelinok/LADG-SLAM):
 
 ```bash
 conda env create -f environment.yml
 conda activate gaussian-slam-paper
 python -m pip check
+```
+
+### 3.3 CUDA Extensions
+
+Fetch the pinned sources for simple-knn, GLM, SAM 2 and Depth Anything V2. Then build the sparse Adam optimizer, nearest-neighbor kernel and both rasterizer variants locally.
+
+```bash
 python scripts/fetch_resources.py --sources
+bash scripts/build_extensions.sh
+```
+
+For the RTX 4090 D reference build, use `bash scripts/build_extensions.sh --paper` **instead of** the second command. For other GPUs, use the default build and check any existing `TORCH_CUDA_ARCH_LIST` setting. If the build cannot find `nvcc`, set `CUDA_HOME` to the toolkit root. Use `MAX_JOBS=1` to reduce peak build memory.
+
+### 3.4 Pretrained Models
+
+```bash
 python scripts/fetch_resources.py --models
-bash scripts/build_extensions.sh --paper
 python scripts/fetch_resources.py --check
 python -m unittest discover -s main/tests
 ```
 
-Alternatively, in a fresh Python 3.8 environment install the matching CUDA wheels with `python -m pip install torch==2.4.1+cu121 torchvision==0.19.1+cu121 --extra-index-url https://download.pytorch.org/whl/cu121`, then `python -m pip install -r requirements.txt`. Continue from the dependency check above. Keep user-site packages out of the environment. Set `CUDA_HOME` to the toolkit if autodetection fails. For a low-memory build set `MAX_JOBS=1`. The optional `--paper` flag is a v1.1 build preset for the RTX 4090 D validation host (rasterizers: sm_86 and sm_89, optimizer and kNN: sm_86). It is not a SLAM argument or evidence of the exact binaries used for historical results. For a different GPU omit `--paper` and use the architecture list for that device. Check any pre-existing `TORCH_CUDA_ARCH_LIST` before compiling.
+The [resource script](scripts/fetch_resources.py) downloads SAM 2.1 Hiera Base Plus, Depth Anything V2 Metric VKITTI Small, SegFormer B0 (Cityscapes) and AlexNet weights for LPIPS. If you customize `HF_HOME` or `TORCH_HOME`, use the same settings during download and execution.
 
-**What the scripts install.** [fetch_resources.py](scripts/fetch_resources.py) pins source revisions and verifies model hashes. It never downloads KITTI or MotionBEV labels. The default inputs are SAM 2.1 Hiera Base Plus, Depth Anything V2 Metric VKITTI Small, the SegFormer Cityscapes B0 snapshot, and AlexNet for LPIPS. The latter two use the Hugging Face and Torch caches; set `HF_HOME` and `TORCH_HOME` before downloading and use the same values when running. SegFormer runs in local-only mode.
+The offline `--check` verifies the default sources and model files. Prepare KITTI data and MotionBEV predictions separately.
 
-If an upstream Git service is unavailable, supply the corresponding revision under the destination listed in [SOURCES](scripts/fetch_resources.py). A pinned Git checkout or an unpacked source tree matching the reference fingerprints is accepted. Use `--sources --check` and `--models --check` to diagnose them separately. These checks apply to the shipped paths, not arbitrary local path overrides. The SAM 2 adapter loads the model code directly; installing a separate SAM 2 wheel is not required.
+## 4. Dataset Preparation
 
-[build_extensions.sh](scripts/build_extensions.sh) builds simple-knn, sparse Adam and **both** rasterizers in the checkout. They use separate object directories and are imported in separate Python processes. Rebuild after changing Torch, Python ABI, CUDA or target GPU. A generic rasterizer wheel cannot replace these extensions.
+### 4.1 KITTI Dataset
 
-## Prepare KITTI
+Use the **synced and rectified** [KITTI Raw drives](https://www.cvlibs.net/datasets/kitti/raw_data.php) with their date-specific calibration files. For trajectory evaluation, also download the [KITTI Odometry training poses](https://www.cvlibs.net/datasets/kitti/eval_odometry.php). Reference poses are used for evaluation only.
 
-1. Obtain [synchronized, rectified KITTI raw drives](https://www.cvlibs.net/datasets/kitti/raw_data.php) and the calibration files for each date. For ATE, obtain the [Odometry training poses](https://www.cvlibs.net/datasets/kitti/eval_odometry.php). Sequence 03 is not part of this protocol.
-2. Prepare camera/LiDAR indices and, optionally, camera-02 trajectory references. In the following example `KITTI_RAW` is the root of the raw drives and `KITTI_POSES` contains files such as `04.txt`. Set both variables to your local inputs. The linked output tree saves space and leaves raw inputs unchanged.
+Start with sequence **04**. Add **08** to test the large-map configuration.
+
+| Odometry ID | Raw drive | Input frames | Raw frame IDs with reference poses |
+| :---: | :--- | ---: | :--- |
+| 04 | `2011_09_30_drive_0016_sync` | 279 | 0–270 |
+| 08 | `2011_09_30_drive_0028_sync` | 5,177 | 1100–5170 |
+
+Set the two paths below to the extracted datasets. The raw root can contain `<date>/<drive>`, `<drive>/<date>/<drive>` or `<drive>`. Place the calibration files in the drive directory or its parent.
 
 ```bash
-python scripts/prepare_kitti.py --dataset-root "$KITTI_RAW" --poses-root "$KITTI_POSES" --output-root data/kitti --sequences 04 08
+export KITTI_RAW=/path/to/kitti/raw
+export KITTI_POSES=/path/to/kitti/odometry/poses
+
+python scripts/prepare_kitti.py \
+  --dataset-root "$KITTI_RAW" --poses-root "$KITTI_POSES" \
+  --output-root data/kitti --sequences 04
 ```
 
-Omit `--sequences 04 08` to prepare all ten drives. Omit `--poses-root` to run without reference evaluation. The script preserves existing manifests and references; use a fresh output directory when changing sources or clocks. Without `--output-root`, missing manifests are created in the input tree. Supported input layouts are `<date>/<drive>`, `<drive>/<date>/<drive>` and `<drive>`.
+Use `--sequences 04 08` for both examples, or omit `--sequences` to prepare [all ten supported drives](REPRODUCIBILITY.md#what-was-checked). Omit `--poses-root` if you do not need trajectory evaluation.
 
-3. Provide [MotionBEV](https://github.com/xieKKKi/MotionBEV) predictions for the **complete raw scans**. Use one prediction per input point, in original scan order. Export SemanticKITTI-style little-endian uint32 labels; the lower 16 bits encode the semantic class and values greater than 250 indicate motion. These are model predictions, not the reference trajectory. The runner checks coverage and byte counts in dynamic mode; it cannot prove that the labels belong to the right drive. Do not reuse the same undated raw number across dates.
+With `--output-root`, the [preparation script](scripts/prepare_kitti.py) links the sensor files, writes timestamp manifests and converts reference poses to camera 02. It preserves existing manifests and references. Use a new output directory if you change the input data or reference clock.
+
+### 4.2 Motion Segmentation
+
+Dynamic mapping requires **one MotionBEV prediction file per raw LiDAR scan**. To generate predictions, follow the [MotionBEV instructions](https://github.com/xieKKKi/MotionBEV#usage) in a separate environment. Generate sequential polar residuals for the full drive, then run SemanticKITTI inference with the matching checkpoint.
+
+- Keep the original scan IDs and point order. Each `.label` file contains one little-endian `uint32` per LiDAR point. A semantic ID greater than 250 in the lower 16 bits indicates motion.
+- Use the two-digit sequence ID or full dated drive name for the prediction directory. Both six- and ten-digit filenames are accepted.
+- **Do not crop sequence 08 to the Odometry reference interval.** Predictions must start at raw frame 0 and cover all 5,177 scans, including the first 1,100 frames without reference poses.
+
+### 4.3 Directory Structure
+
+With the default paths, the prepared inputs for sequence 04 look like this:
 
 ```text
 data/
-  kitti/
-    2011_09_30_drive_0016_sync/
-      image_02/{data,rgb.txt,timestamps.txt}
-      velodyne_points/{data,lidar.txt,timestamps.txt}
-      oxts/{data,timestamps.txt}
-      calib_cam_to_cam.txt
-      calib_velo_to_cam.txt
-      calib_imu_to_velo.txt
-    gt/2011_09_30_drive_0016_sync_Ours.txt
-  motionbev/sequences/04/predictions/000000.label
+├── kitti/
+│   ├── 2011_09_30_drive_0016_sync/
+│   │   ├── image_02/          # data/, timestamps.txt, rgb.txt
+│   │   ├── velodyne_points/   # data/, timestamps.txt, lidar.txt
+│   │   ├── oxts/              # data/, timestamps.txt
+│   │   ├── calib_cam_to_cam.txt
+│   │   ├── calib_velo_to_cam.txt
+│   │   └── calib_imu_to_velo.txt
+│   └── gt/
+│       └── 2011_09_30_drive_0016_sync_Ours.txt
+└── motionbev/
+    └── sequences/04/predictions/
+        ├── 000000.label
+        ├── 000001.label
+        └── ...
 ```
 
-To produce predictions from scratch, follow the [MotionBEV preparation and inference guide](https://github.com/xieKKKi/MotionBEV#usage) in a separate environment. Arrange **all** scans of each dated raw drive in the upstream sequence layout, with matching calibration and motion estimates for residual generation. Use their sequential polar residual generator, then the SemanticKITTI inference entry point with a matching checkpoint. Preserve scan UIDs and point ordering on export. This repository consumes the predictions; it does not regenerate the upstream networks’ training data or provide a verified distribution of the authors’ labels. Record the checkpoint, motion source and preprocessing used when reporting results.
+## 5. Run
 
-The runner also accepts full dated drive names and ten-digit label filenames. Set `--motionbev-map` to a JSON file mapping sequence IDs to directory names when required. Raw 08 includes 1,100 frames before the first official reference pose; cropped labels from the Odometry benchmark are insufficient.
+### 5.1 Configuration
 
-### Storage and run management
+Edit [config.yaml](config.yaml) once for your data and storage locations. The runner selects the mapping settings by sequence ID. You do not need a separate YAML file for each drive.
 
-Paths in [config.yaml](config.yaml) resolve from the project root, except the SAM 2 checkpoint relative to its checkout. Paths passed on the CLI resolve from the current directory. Keep large assets outside the source tree. Redirect both output and cache to a volume with sufficient space, e.g.:
+| Setting | Default | Purpose |
+| :--- | :--- | :--- |
+| `paths.dataset_root` | `data/kitti` | Prepared raw drives |
+| `paths.gt_root` | `data/kitti/gt` | Optional camera-02 reference trajectories |
+| `paths.motionbev_root` | `data/motionbev` | Per-scan motion predictions |
+| `paths.output_root` | `results` | Logs, trajectories, maps, renders and scores |
+| `paths.cache_root` | `cache` | Temporary mapping data |
+
+Relative paths in the YAML start at the project root, except `paths.sam2_checkpoint`, which is relative to the SAM 2 checkout. For long drives, place outputs and caches on a volume with enough free space. You can override these paths with `--output-root` and `--cache-root`.
+
+### 5.2 Quick Start
+
+Check the inputs for sequence 04, then run the full sequence:
 
 ```bash
-python scripts/run_kitti_sequences.py --sequences 04 08 --dynamic --fail-fast \
-  --output-root "$RUN_VOLUME/results" --cache-root "$RUN_VOLUME/cache"
+python scripts/run_kitti_sequences.py --sequences 04 --dynamic --dry-run
+python scripts/run_kitti_sequences.py --sequences 04 --dynamic
 ```
 
-Set `RUN_VOLUME` first. A new subdirectory is used if the requested result directory already exists. The runner launches one process group per drive and continues after failures unless `--fail-fast` is given. A dry run checks sensor inputs and labels, **not** the weights or CUDA runtime. Completing input processing is not the same as completing rendering, checkpoint export and shutdown.
+The dry run checks the sensor files and calibration, then verifies that each scan has a prediction file of the expected size. It does not load models or test CUDA. Each command prints a separate **Batch directory**. Use the second directory for evaluation. Its `summary.json` records the run status; `seq04/config.yaml` and `seq04/console.log` contain the resolved settings and worker output.
 
-## Evaluation
+### 5.3 Dynamic SLAM
+
+Run both groups below to reconstruct the background and moving objects on all ten drives. The runner enables observation-adaptive depth refinement by default.
 
 ```bash
+# Standard drives
+python scripts/run_kitti_sequences.py --sequences 01 04 05 06 07 09 10 --dynamic
+
+# Large maps: 150 m camera clipping distance and a map-size-dependent training budget
+python scripts/run_kitti_sequences.py --sequences 00 02 08 --dynamic
+```
+
+Sequence 03 is outside this protocol. The [reproduction notes](REPRODUCIBILITY.md) document the original command aliases, sequence mapping and validation scope.
+
+### 5.4 Static SLAM
+
+```bash
+python scripts/run_kitti_sequences.py --sequences 04 --static
+```
+
+Static mode reconstructs only the background. It skips the MotionBEV label check but can still use foreground masks when available. It does not disable sky segmentation.
+
+## 6. Evaluation
+
+Set `BATCH` to the **completed run's batch directory**, not its `seq04` subdirectory. The [evaluator](scripts/evaluate.py) reads saved results without rerunning SLAM.
+
+```bash
+BATCH=/path/to/completed/batch
 python scripts/evaluate.py "$BATCH"
 python scripts/evaluate.py "$BATCH" --csv scores.csv
-# For the two non-overlapping groups of the main experiment:
-python scripts/evaluate.py "$LARGE_BATCH" "$STANDARD_BATCH" --csv all_drives.csv
 ```
 
-Set `BATCH` to the printed batch directory, or use `LARGE_BATCH` and `STANDARD_BATCH` for the two paper commands. The merger rejects duplicate sequences and mixed modes. CSV output must be a new file. Each batch records a summary and each sequence stores its input snapshot, console log, final configuration, trajectories, map, rendering and native scores. The dynamic run saves training and inference checkpoints separately. Use only trusted checkpoints.
+To combine the two dynamic runs, set `STANDARD_BATCH` and `LARGE_BATCH` to their respective batch directories:
 
-- **Trajectory:** global Sim(3) translation RMSE and maximum error in metres, separately for keyframes and the dense trajectory. Reference poses preserve the original cam0 world frame and account for the rectified cam2 lever arm. Default reference timestamps use image exposure; the loader uses OXTS time labels when available. Only matched timestamps contribute to ATE.
-- **Rendering:** report the original float per-frame scores and their arithmetic means. The LiDAR-valid mask and SAM 2 non-sky mask are different populations. PNG previews are coverage evidence, not the source of the reported scores.
-- **Throughput:** processing FPS includes input loading, mapping acknowledgements and CUDA synchronization. Total wall time also includes final evaluation and exit. GPU memory and resident Gaussian counts are sampled after mapped keyframes, not continuous per-process maxima.
-- **Coverage:** the protocol processes each complete raw drive. For 04, 271 of 279 frames have reference poses. For 08, 4,071 of 5,177 frames have reference poses (raw 1100–5170 inclusive). Do not report those runs as cropped Odometry inputs.
+```bash
+python scripts/evaluate.py "$STANDARD_BATCH" "$LARGE_BATCH" --csv all_drives.csv
+```
 
-See [reproduction notes](REPRODUCIBILITY.md) for validation scope and measured results. A passing artifact check establishes completeness under this protocol, not bitwise equality with a publication table.
+The two batches must use the same mode and have no overlapping sequences. Choose a new CSV filename each time. A `PASS` means the saved records are complete and consistent. Missing evidence, such as a reference trajectory, produces `UNVERIFIED`; a failed run or contradictory records produce `FAILED`.
 
-## Method and code map
+### 6.1 Trajectory Accuracy
 
-| Stage | Code | Role |
-| --- | --- | --- |
-| Sequence and system | [Runner](scripts/run_kitti_sequences.py), [profile](utils/config_utils.py), [worker](slam.py) | Resolve one drive, select the renderer before imports and own process shutdown. |
-| Pose tracking | [Frontend](utils/slam_frontend.py), [inertial](tracking/inertial.py), [registration](tracking/registration.py), [visual](tracking/visual.py) | Propagate IMU state, register scans, update the filter and refine camera poses. |
-| Local support | [Local map](tracking/local_map.py), [fusion](main/lio/lio_gaussian_lidar_fusion.py) | Use recent static LiDAR planes where the Gaussian map lacks valid support. |
-| Metric depth | [Model and anchors](main/depth/monocular_static_depth.py), [adaptive surface](main/depth/adaptive_surface_depth.py) | Fit a metric affine prediction, select supported residual modes and refine inverse depth. |
-| Static Gaussian map | [Backend](main/mapping/backend.py), [local pose BA](main/mapping/local_pose_ba.py), [mapper](main/mapping/mapper.py), [LiDAR constraints](main/mapping/lidar_constraints.py), [indexed training](main/mapping/gaussian_indexed_training.py) | Insert measured and predicted geometry; supervise hits and pre-hit space along projected camera rays. |
-| Dynamic objects | [Association](main/dynamic/dynamic_object_association.py), [object maps](main/dynamic/dynamic_object_backend.py), [joint training](main/dynamic/dynamic_training.py) | Track object-local Gaussians, transport rigid poses and learn bounded residuals. |
-| Loop closure | [Runtime](main/loop/loop_runtime.py), [map correction](main/loop/gaussian_loop_correction.py) | Apply a single map coordinate version to camera history, background and object poses. |
-| Evaluation | [Trajectory](main/evaluation/trajectory_reference.py), [rendering](utils/eval_utils.py), [batch report](scripts/evaluate.py) | Keep reference data out of the optimizer and check the saved evaluation population. |
+The evaluator reports absolute trajectory error (ATE) as translation RMSE and maximum error in meters, separately for keyframes and all estimated frames. Each trajectory is aligned to its reference with a global Sim(3) transform. Only poses matched within 0.1 s contribute to the score. Check the matched and estimated pose counts when comparing runs.
 
-## Acknowledgements and distribution
+### 6.2 Rendering Quality
 
-This work builds on [MonoGS](https://github.com/muskie82/MonoGS), [Gaussian-LIC](https://github.com/APRIL-ZJU/Gaussian-LIC) and [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting). See the [source and model inventory](THIRD_PARTY.md) for attribution, distribution restrictions and upstream terms. This candidate does not claim a blanket open-source license for those components.
+The evaluator reports **PSNR** (dB, higher is better), **SSIM** (higher is better) and **LPIPS** (lower is better) for two pixel sets: the LiDAR-valid region and the SAM 2 non-sky region. Compare results under the same mask. Scores come from the original floating-point renders at the final estimated poses, not the exported PNG previews.
+
+## 7. Citation
+
+If you use LADG-SLAM in your research, please cite the manuscript:
+
+```bibtex
+@unpublished{yuan_ladg_slam,
+  title  = {{LADG-SLAM}: {LiDAR}-Assisted Gaussian {SLAM} With Observation-Adaptive Depth Refinement and Dynamic Mapping for Large-Scale Outdoor Scenes},
+  author = {Yuan, Yuelin and Li, Zongnan and Liu, Xiaohui and Qian, Menghao and Xu, Guirong and Liao, Chenzhong},
+  note   = {Manuscript},
+  url    = {https://github.com/Yuelinok/LADG-SLAM}
+}
+```
+
+## 8. Acknowledgements
+
+LADG-SLAM builds on [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [MonoGS](https://github.com/muskie82/MonoGS) and [Gaussian-LIC](https://github.com/APRIL-ZJU/Gaussian-LIC). Parts of the SLAM framework and viewer are adapted from MonoGS, made available under licence from Imperial College London.
+
+We thank the authors of [SAM 2](https://github.com/facebookresearch/sam2), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) and [MotionBEV](https://github.com/xieKKKi/MotionBEV) for sharing their code and models.
+
+## 9. License
+
+The [inherited MonoGS license](LICENSE.md) applies to the components it covers. Other components retain their respective licenses. The combined source tree has not been cleared for public redistribution. See [third-party notices](THIRD_PARTY.md) for component-specific terms and attribution.
+
+## 10. Contact
+
+- **Yuelin Yuan** (first author) — [Y1966026059@163.com](mailto:Y1966026059@163.com)
+- **Xiaohui Liu**<sup>*</sup> (corresponding author) — [liuxh@nudt.edu.cn](mailto:liuxh@nudt.edu.cn)
+
+For implementation questions, please [open an issue](https://github.com/Yuelinok/LADG-SLAM/issues) with the sequence ID, command, environment and relevant log excerpt.
