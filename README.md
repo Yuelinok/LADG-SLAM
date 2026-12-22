@@ -213,7 +213,3 @@ The evaluator reports **PSNR** (dB, higher is better), **SSIM** (higher is bette
 LADG-SLAM builds on [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [MonoGS](https://github.com/muskie82/MonoGS) and [Gaussian-LIC](https://github.com/APRIL-ZJU/Gaussian-LIC). Parts of the SLAM framework and viewer are adapted from MonoGS, made available under licence from Imperial College London.
 
 We thank the authors of [SAM 2](https://github.com/facebookresearch/sam2), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) and [MotionBEV](https://github.com/xieKKKi/MotionBEV) for sharing their code and models.
-
-## 8. License
-
-The [inherited MonoGS license](LICENSE.md) applies to the components it covers. Other components retain their respective licenses. The combined source tree has not been cleared for public redistribution. See [third-party notices](THIRD_PARTY.md) for component-specific terms and attribution.
