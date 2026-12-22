@@ -1,4 +1,4 @@
-name: gaussian-slam-paper
+name: LADG-SLAM
 channels:
   - conda-forge
 dependencies:

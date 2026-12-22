@@ -52,7 +52,7 @@ Run the following commands from the root of the [LADG-SLAM repository](https://g
 
 ```bash
 conda env create -f environment.yml
-conda activate gaussian-slam-paper
+conda activate LADG-SLAM
 python -m pip check
 ```
 
@@ -85,12 +85,11 @@ The offline `--check` verifies the default sources and model files. Prepare KITT
 
 Use the **synced and rectified** [KITTI Raw drives](https://www.cvlibs.net/datasets/kitti/raw_data.php) with their date-specific calibration files. For trajectory evaluation, also download the [KITTI Odometry training poses](https://www.cvlibs.net/datasets/kitti/eval_odometry.php). Reference poses are used for evaluation only.
 
-Start with sequence **04**. Add **08** to test the large-map configuration.
+The examples below use KITTI Odometry sequence **10**.
 
 | Odometry ID | Raw drive | Input frames | Raw frame IDs with reference poses |
 | :---: | :--- | ---: | :--- |
-| 04 | `2011_09_30_drive_0016_sync` | 279 | 0–270 |
-| 08 | `2011_09_30_drive_0028_sync` | 5,177 | 1100–5170 |
+| 10 | `2011_09_30_drive_0034_sync` | 1,224 | 0–1200 |
 
 Set the two paths below to the extracted datasets. The raw root can contain `<date>/<drive>`, `<drive>/<date>/<drive>` or `<drive>`. Place the calibration files in the drive directory or its parent.
 
@@ -100,10 +99,10 @@ export KITTI_POSES=/path/to/kitti/odometry/poses
 
 python scripts/prepare_kitti.py \
   --dataset-root "$KITTI_RAW" --poses-root "$KITTI_POSES" \
-  --output-root data/kitti --sequences 04
+  --output-root data/kitti --sequences 10
 ```
 
-Use `--sequences 04 08` for both examples, or omit `--sequences` to prepare [all ten supported drives](REPRODUCIBILITY.md#what-was-checked). Omit `--poses-root` if you do not need trajectory evaluation.
+Omit `--sequences` to prepare [all ten supported drives](REPRODUCIBILITY.md#what-was-checked). Omit `--poses-root` if you do not need trajectory evaluation.
 
 With `--output-root`, the [preparation script](scripts/prepare_kitti.py) links the sensor files, writes timestamp manifests and converts reference poses to camera 02. It preserves existing manifests and references. Use a new output directory if you change the input data or reference clock.
 
@@ -113,16 +112,16 @@ Dynamic mapping requires **one MotionBEV prediction file per raw LiDAR scan**. T
 
 - Keep the original scan IDs and point order. Each `.label` file contains one little-endian `uint32` per LiDAR point. A semantic ID greater than 250 in the lower 16 bits indicates motion.
 - Use the two-digit sequence ID or full dated drive name for the prediction directory. Both six- and ten-digit filenames are accepted.
-- **Do not crop sequence 08 to the Odometry reference interval.** Predictions must start at raw frame 0 and cover all 5,177 scans, including the first 1,100 frames without reference poses.
+- **Sequence 10 requires predictions for all 1,224 scans** (raw frames 0–1223), including the last 23 frames without reference poses.
 
 ### 4.3 Directory Structure
 
-With the default paths, the prepared inputs for sequence 04 look like this:
+With the default paths, the prepared inputs for sequence 10 look like this:
 
 ```text
 data/
 ├── kitti/
-│   ├── 2011_09_30_drive_0016_sync/
+│   ├── 2011_09_30_drive_0034_sync/
 │   │   ├── image_02/          # data/, timestamps.txt, rgb.txt
 │   │   ├── velodyne_points/   # data/, timestamps.txt, lidar.txt
 │   │   ├── oxts/              # data/, timestamps.txt
@@ -130,12 +129,12 @@ data/
 │   │   ├── calib_velo_to_cam.txt
 │   │   └── calib_imu_to_velo.txt
 │   └── gt/
-│       └── 2011_09_30_drive_0016_sync_Ours.txt
+│       └── 2011_09_30_drive_0034_sync_Ours.txt
 └── motionbev/
-    └── sequences/04/predictions/
+    └── sequences/10/predictions/
         ├── 000000.label
-        ├── 000001.label
-        └── ...
+        ├── ...
+        └── 001223.label
 ```
 
 ## 5. Run
@@ -156,14 +155,14 @@ Relative paths in the YAML start at the project root, except `paths.sam2_checkpo
 
 ### 5.2 Quick Start
 
-Check the inputs for sequence 04, then run the full sequence:
+Check the inputs for sequence 10, then run the full sequence:
 
 ```bash
-python scripts/run_kitti_sequences.py --sequences 04 --dynamic --dry-run
-python scripts/run_kitti_sequences.py --sequences 04 --dynamic
+python scripts/run_kitti_sequences.py --sequences 10 --dynamic --dry-run
+python scripts/run_kitti_sequences.py --sequences 10 --dynamic
 ```
 
-The dry run checks the sensor files and calibration, then verifies that each scan has a prediction file of the expected size. It does not load models or test CUDA. Each command prints a separate **Batch directory**. Use the second directory for evaluation. Its `summary.json` records the run status; `seq04/config.yaml` and `seq04/console.log` contain the resolved settings and worker output.
+The dry run checks the sensor files and calibration, then verifies that each scan has a prediction file of the expected size. It does not load models or test CUDA. Each command prints a separate **Batch directory**. Use the second directory for evaluation. Its `summary.json` records the run status; `seq10/config.yaml` and `seq10/console.log` contain the resolved settings and worker output.
 
 ### 5.3 Dynamic SLAM
 
@@ -182,14 +181,14 @@ Sequence 03 is outside this protocol. The [reproduction notes](REPRODUCIBILITY.m
 ### 5.4 Static SLAM
 
 ```bash
-python scripts/run_kitti_sequences.py --sequences 04 --static
+python scripts/run_kitti_sequences.py --sequences 10 --static
 ```
 
 Static mode reconstructs only the background. It skips the MotionBEV label check but can still use foreground masks when available. It does not disable sky segmentation.
 
 ## 6. Evaluation
 
-Set `BATCH` to the **completed run's batch directory**, not its `seq04` subdirectory. The [evaluator](scripts/evaluate.py) reads saved results without rerunning SLAM.
+Set `BATCH` to the **completed run's batch directory**, not its `seq10` subdirectory. The [evaluator](scripts/evaluate.py) reads saved results without rerunning SLAM.
 
 ```bash
 BATCH=/path/to/completed/batch
