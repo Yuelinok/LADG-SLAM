@@ -34,13 +34,11 @@
 
 LADG-SLAM estimates camera motion and reconstructs outdoor scenes from synchronized monocular images, LiDAR scans and inertial measurements. It maintains a static map of the environment and a separate Gaussian model for each tracked moving object. At each frame, the renderer places the moving objects in the world and renders them together with the background.
 
-- **[Observation-adaptive depth refinement](main/depth/adaptive_surface_depth.py).** Sparse LiDAR measurements calibrate the scale and offset of monocular depth. A surface graph then propagates local corrections into regions beyond the LiDAR field of view.
-- **[Sparse ray-space regularization](main/mapping/lidar_constraints.py).** Projected LiDAR returns constrain both the observed surface and the free space in front of it along camera rays. This discourages floating Gaussians and spurious foreground surfaces.
-- **[Object-centric dynamic mapping](main/dynamic/dynamic_object_backend.py).** Each object has a local Gaussian map. A rigid pose describes its overall motion, while a residual network predicts local displacements.
+## 2. Updates
 
-## 2. 📮 Updates
-
-- **2026.12.22** — The KITTI runner now supports static and dynamic mapping from [one configuration](config.yaml). We verified the full dynamic pipeline on [sequences 04 and 08](REPRODUCIBILITY.md#scope-of-evidence).
+- **2026.12.22** — Released the first version of the LADG-SLAM source code.
+- **2026.12.22** — Published `README.md`.
+- **2026.12.09** — Created the LADG-SLAM repository.
 
 ## 3. Installation
 
