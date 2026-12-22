@@ -1,0 +1,11 @@
+name: gaussian-slam-paper
+channels:
+  - conda-forge
+dependencies:
+  - python=3.8.20
+  - pip=24.3.1
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.4.1+cu121
+      - torchvision==0.19.1+cu121
+      - -r requirements.txt

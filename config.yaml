@@ -1,0 +1,47 @@
+# Paper profile: full raw drives, dynamic objects, adaptive surface rank selection.
+# Relative paths start at the project root except sam2_checkpoint (relative to SAM 2).
+run:
+  sequences: ["04"]
+  dynamic: true
+  use_gui: false
+  eval_rendering: true
+  save_trj_tum: true
+  show_progress_bar: false
+
+paths:
+  dataset_root: data/kitti
+  gt_root: data/kitti/gt
+  motionbev_root: data/motionbev
+  output_root: results
+  cache_root: cache
+  sam2_checkpoint: checkpoints/sam2.1_hiera_base_plus.pt
+  depth_repo: submodules/Depth-Anything-V2
+  depth_checkpoint: checkpoints/depth_anything_v2_metric_vkitti_vits.pth
+
+tracking:
+  tracking_itr_num: 20
+  kf_interval: 5
+  kf_rotation_deg: 3.0
+  kf_translation: 10.0
+  kf_min_translation: 0.05
+  kf_overlap: 0.8
+  window_size: 15
+  loop_cooldown_s: 5.0
+
+mapping:
+  init_iterations: 100
+  keyframe_iterations: 64     # dynamic 00/02/08 use a map-size schedule
+  max_train_keyframes: 32
+  mapping_recent_iterations: 8
+  nonkeyframe_sample_count: 50
+  min_depth: 0.1              # meters
+  max_depth: 80.0
+  feature_lr: 0.0075
+  clone_split_every_iterations: 140
+
+dynamic:
+  dynamic_mapping_extra_iterations: 12
+  dynamic_mapping_recent_frames: 14
+  dynamic_rgb_mse_weight: 25.0
+  sam2_window_frames: 8
+  sam2_max_objects: 8
