@@ -1,7 +1,7 @@
 """Gaussian mapping worker using the MonoGS frontend queue protocol.
 
-The LIO frontend supplies camera poses. See THIRD_PARTY.md for the source
-projects and license terms for this Python port.
+The LIO frontend supplies camera poses. The mapping backend is a Python
+port of APRIL-ZJU/Gaussian-LIC (GPLv3; see licenses/GPL-3.0.txt).
 """
 
 import copy

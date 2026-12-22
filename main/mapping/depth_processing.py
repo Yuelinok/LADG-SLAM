@@ -1,4 +1,4 @@
-"""Depth preprocessing ported from the upstream mapper (see THIRD_PARTY.md).
+"""Depth preprocessing ported from the Gaussian-LIC mapper (GPLv3).
 
 The TensorRT SPNet wrapper from upstream is intentionally not copied: it is a
 runtime binding, not mapping logic, and its engine files are resolution-bound.

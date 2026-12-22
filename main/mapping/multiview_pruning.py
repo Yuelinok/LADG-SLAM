@@ -1,4 +1,6 @@
-"""Multi-view contribution scoring and pruning helpers. See THIRD_PARTY.md for provenance.
+"""Multi-view contribution scoring and pruning helpers.
+
+The optional high-error scoring rule follows the FastGS approach.
 
 The metric-aware CUDA rasterizer attributes *high-error pixels* to the
 Gaussians that actually contributed to them. Without that binary extension,

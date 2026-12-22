@@ -1,4 +1,4 @@
-"""Map extension and sparse optimization. See THIRD_PARTY.md for port attribution."""
+"""Map extension and sparse optimization ported from Gaussian-LIC (GPLv3)."""
 
 import json
 import random
