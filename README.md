@@ -19,9 +19,7 @@
   <a href="#3-installation">Installation</a> ·
   <a href="#4-dataset-preparation">Dataset</a> ·
   <a href="#52-quick-start">Quick start</a> ·
-  <a href="#6-evaluation">Evaluation</a> ·
-  <a href="#7-citation">Citation</a> ·
-  <a href="#10-contact">Contact</a>
+  <a href="#6-evaluation">Evaluation</a>
 </p>
 
 <p align="center">
@@ -215,32 +213,12 @@ The evaluator reports absolute trajectory error (ATE) as translation RMSE and ma
 
 The evaluator reports **PSNR** (dB, higher is better), **SSIM** (higher is better) and **LPIPS** (lower is better) for two pixel sets: the LiDAR-valid region and the SAM 2 non-sky region. Compare results under the same mask. Scores come from the original floating-point renders at the final estimated poses, not the exported PNG previews.
 
-## 7. Citation
-
-If you use LADG-SLAM in your research, please cite the manuscript:
-
-```bibtex
-@unpublished{yuan_ladg_slam,
-  title  = {{LADG-SLAM}: {LiDAR}-Assisted Gaussian {SLAM} With Observation-Adaptive Depth Refinement and Dynamic Mapping for Large-Scale Outdoor Scenes},
-  author = {Yuan, Yuelin and Li, Zongnan and Liu, Xiaohui and Qian, Menghao and Xu, Guirong and Liao, Chenzhong},
-  note   = {Manuscript},
-  url    = {https://github.com/Yuelinok/LADG-SLAM}
-}
-```
-
-## 8. Acknowledgements
+## 7. Acknowledgements
 
 LADG-SLAM builds on [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [MonoGS](https://github.com/muskie82/MonoGS) and [Gaussian-LIC](https://github.com/APRIL-ZJU/Gaussian-LIC). Parts of the SLAM framework and viewer are adapted from MonoGS, made available under licence from Imperial College London.
 
 We thank the authors of [SAM 2](https://github.com/facebookresearch/sam2), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) and [MotionBEV](https://github.com/xieKKKi/MotionBEV) for sharing their code and models.
 
-## 9. License
+## 8. License
 
 The [inherited MonoGS license](LICENSE.md) applies to the components it covers. Other components retain their respective licenses. The combined source tree has not been cleared for public redistribution. See [third-party notices](THIRD_PARTY.md) for component-specific terms and attribution.
-
-## 10. Contact
-
-- **Yuelin Yuan** (first author) — [Y1966026059@163.com](mailto:Y1966026059@163.com)
-- **Xiaohui Liu**<sup>*</sup> (corresponding author) — [liuxh@nudt.edu.cn](mailto:liuxh@nudt.edu.cn)
-
-For implementation questions, please [open an issue](https://github.com/Yuelinok/LADG-SLAM/issues) with the sequence ID, command, environment and relevant log excerpt.
