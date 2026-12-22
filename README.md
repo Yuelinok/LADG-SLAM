@@ -25,7 +25,7 @@
 <p align="center">
   <a href="docs/framework.png"><img src="docs/framework.png" width="100%" alt="LADG-SLAM combines monocular images, LiDAR scans, motion segmentation and inertial measurements for pose estimation, depth refinement, ray-space regularization and static and dynamic Gaussian mapping."></a>
   <br>
-  <em>Figure 1. Overall framework of LADG-SLAM.</em>
+  Figure 1. Overall framework of LADG-SLAM.
 </p>
 
 ## 1. Introduction
@@ -166,14 +166,10 @@ The dry run checks the sensor files and calibration, then verifies that each sca
 
 ### 5.3 Dynamic SLAM
 
-Run both groups below to reconstruct the background and moving objects on all ten drives. The runner enables observation-adaptive depth refinement by default.
+Run all ten supported drives in one batch to reconstruct the background and moving objects. The runner enables observation-adaptive depth refinement by default and automatically selects the large-map settings for sequences 00, 02 and 08.
 
 ```bash
-# Standard drives
-python scripts/run_kitti_sequences.py --sequences 01 04 05 06 07 09 10 --dynamic
-
-# Large maps: 150 m camera clipping distance and a map-size-dependent training budget
-python scripts/run_kitti_sequences.py --sequences 00 02 08 --dynamic
+python scripts/run_kitti_sequences.py --sequences 00 01 02 04 05 06 07 08 09 10 --dynamic
 ```
 
 Sequence 03 is outside this protocol. The [reproduction notes](REPRODUCIBILITY.md) document the original command aliases, sequence mapping and validation scope.
@@ -181,7 +177,7 @@ Sequence 03 is outside this protocol. The [reproduction notes](REPRODUCIBILITY.m
 ### 5.4 Static SLAM
 
 ```bash
-python scripts/run_kitti_sequences.py --sequences 10 --static
+python scripts/run_kitti_sequences.py --sequences 00 01 02 04 05 06 07 08 09 10 --static
 ```
 
 Static mode reconstructs only the background. It skips the MotionBEV label check but can still use foreground masks when available. It does not disable sky segmentation.
@@ -196,7 +192,7 @@ python scripts/evaluate.py "$BATCH"
 python scripts/evaluate.py "$BATCH" --csv scores.csv
 ```
 
-To combine the two dynamic runs, set `STANDARD_BATCH` and `LARGE_BATCH` to their respective batch directories:
+If you ran the standard and large-map drives separately, set `STANDARD_BATCH` and `LARGE_BATCH` to their respective batch directories:
 
 ```bash
 python scripts/evaluate.py "$STANDARD_BATCH" "$LARGE_BATCH" --csv all_drives.csv
